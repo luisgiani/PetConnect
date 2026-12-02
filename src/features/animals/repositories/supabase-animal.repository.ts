@@ -216,6 +216,15 @@ export class SupabaseAnimalRepository implements AnimalRepository {
     return mapAnimal(data, (path) => this.getPhotoUrl(path));
   }
 
+  async respondToAvailabilityConfirmation(id: string, isAvailable: boolean): Promise<Animal> {
+    const { data, error } = await this.client.rpc("respond_to_animal_confirmation", {
+      p_animal_id: id,
+      p_is_available: isAvailable,
+    });
+    if (error) throw error;
+    return mapAnimal(data, (path) => this.getPhotoUrl(path));
+  }
+
   private getPhotoUrl(path: string): string {
     return this.client.storage.from(animalPhotoBucket).getPublicUrl(path).data.publicUrl;
   }
@@ -279,5 +288,7 @@ function mapAnimal(row: AnimalRow, getPhotoUrl: (path: string) => string): Anima
     description: row.description,
     status: row.status,
     createdAt: row.created_at,
+    confirmationDueAt: row.confirmation_due_at,
+    confirmationRequestedAt: row.confirmation_requested_at,
   };
 }

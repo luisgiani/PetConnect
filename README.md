@@ -21,7 +21,7 @@ A documentação foi organizada por assunto. Consulte o [índice de documentos](
    EXPO_PUBLIC_SUPABASE_KEY=
    ```
 
-   O modo `demo` usa dados em memória e não requer credenciais. Os dados são perdidos ao reiniciar o app.
+   O modo `demo` usa dados em memória e não requer credenciais. Na tela de login, use **DEMONSTRAÇÃO LOCAL: entrar como doador**; os anúncios de demonstração são perdidos ao reiniciar o app.
 4. Inicie o projeto:
 
    ```bash
@@ -70,6 +70,54 @@ O fluxo principal é **View (tela) → Controller (hook) → Service (regra de n
 5. Reinicie o Expo depois de salvar `.env`. Use somente a chave Publishable no app; **nunca coloque uma chave `sb_secret_...` ou `service_role` no cliente**.
 
 O adaptador Supabase já lista, consulta, cadastra animais e envia fotos. As telas iniciais de cadastro, confirmação de e-mail, login e perfil foram implementadas. Em um banco novo, aplique as migrations em ordem; em um banco já configurado, aplique somente migrations pendentes. As migrations de localização e fotos adicionam cidade, estado e Storage sem apagar anúncios existentes. Em `demo`, autenticação real fica indisponível e os anúncios criados ficam apenas em memória. A base ainda não implementa o escopo completo do MVP. Consulte o [guia de desenvolvimento](Documentos/Arquitetura/guia-desenvolvedor.md) para o mapa do código, validação e dados de teste.
+
+## Confirmação periódica de disponibilidade
+
+Cada anúncio disponível recebe um prazo de confirmação de **7 dias**. O prazo reinicia quando o doador confirma que o animal continua disponível ou reabre um anúncio. Um anúncio vencido passa a `pending_confirmation`, deixa de aparecer na busca e gera uma notificação dentro de **Meus anúncios**. Ao confirmar disponibilidade, ele volta à busca; ao informar que foi adotado, fica indisponível. Sem resposta, permanece oculto.
+
+Para habilitar o processamento automático e push no Supabase:
+
+1. Aplique a migration `supabase/migrations/20261201000000_add_animal_availability_confirmations.sql` depois das migrations existentes.
+2. Publique a Edge Function:
+
+   ```bash
+   supabase functions deploy process-animal-confirmations
+   ```
+
+3. Habilite as extensões `pg_cron`, `pg_net` e `supabase_vault` no painel Supabase. Guarde a URL do projeto e a chave `service_role` no Vault (nunca no app, `.env` ou repositório):
+
+   ```sql
+   select vault.create_secret('https://<project-ref>.supabase.co', 'petconnect_supabase_url');
+   select vault.create_secret('<service_role_key>', 'petconnect_service_role_key');
+   ```
+
+4. Agende a execução a cada 15 minutos:
+
+   ```sql
+   select cron.schedule(
+     'petconnect-animal-availability-confirmations',
+     '*/15 * * * *',
+     $$
+     select net.http_post(
+       url := (select decrypted_secret from vault.decrypted_secrets where name = 'petconnect_supabase_url')
+         || '/functions/v1/process-animal-confirmations',
+       headers := jsonb_build_object(
+         'Content-Type', 'application/json',
+         'Authorization', 'Bearer ' || (
+           select decrypted_secret from vault.decrypted_secrets where name = 'petconnect_service_role_key'
+         )
+       ),
+       body := '{}'::jsonb
+     );
+     $$
+   );
+   ```
+
+5. Configure `EXPO_PUBLIC_EAS_PROJECT_ID` no `.env` com o ID do projeto EAS e gere um build de desenvolvimento com suporte a notificações. O pedido de permissão de push ocorre na primeira sessão do doador em Android/iOS; no Web, somente o aviso dentro do app é usado.
+
+Para acelerar um teste integrado, use **somente um banco de desenvolvimento**: defina `confirmation_due_at` como um instante no passado em um anúncio de teste disponível e aguarde a próxima execução do cron (até 15 minutos). O anúncio deverá ficar pendente/oculto e aparecer em **Meus anúncios**; teste as duas respostas do doador. Não altere prazos de anúncios em produção.
+
+No modo de demonstração, entre como doador e use **TESTE LOCAL: simular vencimento** em **Meus anúncios**. Isso apenas muda dados em memória para exercitar as respostas; não executa cron, Edge Function nem push. A sessão fictícia e o simulador são explicitamente marcados no código e podem ser removidos sem alterar o fluxo Supabase.
 
 ## Comandos
 

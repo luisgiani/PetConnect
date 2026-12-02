@@ -1,7 +1,9 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { Redirect, Stack, usePathname } from "expo-router";
-import { useState } from "react";
-import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
+import { Redirect, router, Stack, usePathname } from "expo-router";
+import { useEffect, useState } from "react";
+import { ActivityIndicator, Platform, StyleSheet, Text, View } from "react-native";
+import * as Notifications from "expo-notifications";
+import { useQueryClient } from "@tanstack/react-query";
 import { StatusBar } from "expo-status-bar";
 import { HeaderHomeButton } from "@/components/HeaderHomeButton";
 import { BrandHeaderLogo } from "@/components/BrandHeaderLogo";
@@ -38,7 +40,16 @@ export default function RootLayout() {
 
 function RootNavigator() {
   const auth = useAuth();
+  const queryClient = useQueryClient();
   const pathname = usePathname();
+  useEffect(() => {
+    if (Platform.OS === "web") return;
+    const subscription = Notifications.addNotificationResponseReceivedListener(() => {
+      void queryClient.invalidateQueries({ queryKey: ["animals", "mine"] });
+      router.push("/animals/manage");
+    });
+    return () => subscription.remove();
+  }, [queryClient]);
   const isPublicRoute = [
     "/auth/login",
     "/auth/signup",
@@ -53,8 +64,8 @@ function RootNavigator() {
       </View>
     );
   }
-  if (!auth.session && !isPublicRoute) return <Redirect href="/auth/login" />;
-  if (auth.session && auth.profileLoading) {
+  if (!auth.isAuthenticated && !isPublicRoute) return <Redirect href="/auth/login" />;
+  if (auth.isAuthenticated && auth.profileLoading) {
     return (
       <View style={styles.loading}>
         <ActivityIndicator color={colors.violet} />
@@ -62,11 +73,11 @@ function RootNavigator() {
       </View>
     );
   }
-  if (auth.session && !auth.profile && auth.error) return <Redirect href="/account" />;
-  if (auth.session && (pathname === "/auth/login" || pathname === "/auth/signup")) {
+  if (auth.isAuthenticated && !auth.profile && auth.error) return <Redirect href="/account" />;
+  if (auth.isAuthenticated && (pathname === "/auth/login" || pathname === "/auth/signup")) {
     return <Redirect href={auth.profile ? getProfileHomeRoute(auth.profile.profileType) : "/account"} />;
   }
-  if (auth.session && !auth.profile) {
+  if (auth.isAuthenticated && !auth.profile) {
     return (
       <View style={styles.loading}>
         <Text style={styles.loadingText}>Não foi possível carregar seu perfil. Tente novamente em instantes.</Text>
@@ -74,14 +85,14 @@ function RootNavigator() {
     );
   }
   if (pathname === "/") {
-    return <Redirect href={auth.session && auth.profile ? getProfileHomeRoute(auth.profile.profileType) : "/auth/login"} />;
+    return <Redirect href={auth.isAuthenticated && auth.profile ? getProfileHomeRoute(auth.profile.profileType) : "/auth/login"} />;
   }
-  if (auth.session && auth.profile) {
+  if (auth.isAuthenticated && auth.profile) {
     const roleRedirect = getRoleRedirect(auth.profile.profileType, pathname);
     if (roleRedirect) return <Redirect href={roleRedirect} />;
   }
 
-  const showBottomNavigation = Boolean(auth.session && auth.profile) && !pathname.startsWith("/auth/");
+  const showBottomNavigation = Boolean(auth.isAuthenticated && auth.profile) && !pathname.startsWith("/auth/");
 
   return (
     <View style={styles.navigator}>

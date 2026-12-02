@@ -1,5 +1,7 @@
 import type { Animal, AnimalFilters, AnimalRepository, NewAnimal } from "@/features/animals/types";
 
+const DEMO_CONFIRMATION_DUE_AT = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+
 const demoAnimals: Animal[] = [
   {
     id: "demo-mel",
@@ -22,6 +24,8 @@ const demoAnimals: Animal[] = [
     description: "Mel é uma cachorrinha dócil, carinhosa e muito brincalhona. Se dá bem com pessoas e outros animais.",
     status: "available",
     createdAt: "2026-01-15T12:00:00.000Z",
+    confirmationDueAt: DEMO_CONFIRMATION_DUE_AT,
+    confirmationRequestedAt: null,
   },
   {
     id: "demo-thor",
@@ -44,6 +48,8 @@ const demoAnimals: Animal[] = [
     description: "Thor é curioso e gosta de companhia. Está procurando um lar seguro e cheio de carinho.",
     status: "available",
     createdAt: "2026-01-16T12:00:00.000Z",
+    confirmationDueAt: DEMO_CONFIRMATION_DUE_AT,
+    confirmationRequestedAt: null,
   },
   {
     id: "demo-luna",
@@ -66,6 +72,8 @@ const demoAnimals: Animal[] = [
     description: "Luna é uma filhote alegre que adora brincar e está pronta para conhecer sua nova família.",
     status: "available",
     createdAt: "2026-01-17T12:00:00.000Z",
+    confirmationDueAt: DEMO_CONFIRMATION_DUE_AT,
+    confirmationRequestedAt: null,
   },
 ];
 
@@ -105,6 +113,8 @@ export class DemoAnimalRepository implements AnimalRepository {
       donorBio: null,
       status: "available",
       createdAt: new Date().toISOString(),
+      confirmationDueAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
+      confirmationRequestedAt: null,
       photos: input.photos.map((photo) => photo.uri),
       photoPaths: input.photos.map((photo) => photo.uri),
     };
@@ -131,6 +141,18 @@ export class DemoAnimalRepository implements AnimalRepository {
     const animal = this.animals.find((item) => item.id === id);
     if (!animal) throw new Error("Anúncio não encontrado.");
     animal.status = status;
+    animal.confirmationDueAt = status === "available"
+      ? new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString()
+      : null;
+    animal.confirmationRequestedAt = status === "pending_confirmation" ? new Date().toISOString() : null;
     return animal;
+  }
+
+  async respondToAvailabilityConfirmation(id: string, isAvailable: boolean): Promise<Animal> {
+    const animal = this.animals.find((item) => item.id === id);
+    if (!animal || animal.status !== "pending_confirmation") {
+      throw new Error("Este anúncio não está aguardando confirmação.");
+    }
+    return this.setStatus(id, isAvailable ? "available" : "adopted");
   }
 }

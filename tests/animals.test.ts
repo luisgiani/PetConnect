@@ -54,3 +54,31 @@ describe("filtros da demonstração", () => {
     expect(results[0]?.name).toBe("Thor");
   });
 });
+
+describe("confirmação local de disponibilidade", () => {
+  it("oculta um anúncio pendente e o republica com novo prazo após confirmar disponibilidade", async () => {
+    const repository = new DemoAnimalRepository();
+    const [animal] = await repository.listAvailable();
+    expect(animal).toBeDefined();
+
+    await repository.setStatus(animal!.id, "pending_confirmation");
+    expect(await repository.listAvailable()).not.toContainEqual(expect.objectContaining({ id: animal!.id }));
+
+    const updated = await repository.respondToAvailabilityConfirmation(animal!.id, true);
+    expect(updated.status).toBe("available");
+    expect(Date.parse(updated.confirmationDueAt!)).toBeGreaterThan(Date.now());
+    expect(updated.confirmationRequestedAt).toBeNull();
+  });
+
+  it("marca como adotado após resposta negativa e rejeita resposta duplicada", async () => {
+    const repository = new DemoAnimalRepository();
+    const [animal] = await repository.listAvailable();
+    expect(animal).toBeDefined();
+    await repository.setStatus(animal!.id, "pending_confirmation");
+
+    const updated = await repository.respondToAvailabilityConfirmation(animal!.id, false);
+    expect(updated.status).toBe("adopted");
+    await expect(repository.respondToAvailabilityConfirmation(animal!.id, true))
+      .rejects.toThrow("Este anúncio não está aguardando confirmação.");
+  });
+});

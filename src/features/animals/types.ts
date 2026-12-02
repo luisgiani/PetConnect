@@ -1,7 +1,7 @@
 export type AnimalSpecies = "cachorro" | "gato" | "outro";
 export type AnimalSize = "pequeno" | "medio" | "grande";
 export type AnimalHealth = "saudavel" | "em_tratamento" | "nao_informado";
-export type AnimalStatus = "available" | "adopted";
+export type AnimalStatus = "available" | "adopted" | "pending_confirmation";
 
 export type AnimalPhotoInput = {
   uri: string;
@@ -39,12 +39,15 @@ export type Animal = {
   description: string;
   status: AnimalStatus;
   createdAt: string;
+  confirmationDueAt: string | null;
+  confirmationRequestedAt: string | null;
 };
 
 export type NewAnimal = Omit<
   Animal,
   "id" | "ownerId" | "donorName" | "donorPhone" | "donorCity" | "donorState" | "donorBio" | "contactError"
   | "status" | "createdAt" | "city" | "state" | "photos" | "photoPaths"
+  | "confirmationDueAt" | "confirmationRequestedAt"
 > & {
   city: string;
   state: string;
@@ -58,4 +61,5 @@ export type AnimalRepository = {
   create(animal: NewAnimal): Promise<Animal>;
   update(id: string, animal: NewAnimal, retainedPhotoPaths: string[]): Promise<Animal>;
   setStatus(id: string, status: AnimalStatus): Promise<Animal>;
+  respondToAvailabilityConfirmation(id: string, isAvailable: boolean): Promise<Animal>;
 };

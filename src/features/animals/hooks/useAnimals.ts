@@ -25,6 +25,8 @@ export function useMyAnimals(enabled: boolean) {
     queryKey: ["animals", "mine"],
     queryFn: () => animalService.listMine(),
     enabled,
+    refetchInterval: enabled ? 30_000 : false,
+    refetchOnMount: "always",
   });
 }
 
@@ -69,6 +71,21 @@ export function useSetAnimalStatus() {
   return useMutation({
     mutationFn: ({ id, status }: { id: string; status: AnimalStatus }) =>
       animalRepository.setStatus(id, status),
+    onSuccess: async (animal) => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["animals"] }),
+        queryClient.setQueryData(["animals", animal.id], animal),
+      ]);
+    },
+  });
+}
+
+export function useRespondToAnimalConfirmation() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ id, isAvailable }: { id: string; isAvailable: boolean }) =>
+      animalRepository.respondToAvailabilityConfirmation(id, isAvailable),
     onSuccess: async (animal) => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["animals"] }),

@@ -70,8 +70,9 @@ export default function AccountScreen() {
       <Stack.Screen options={{ title: "Perfil", headerRight: () => null }} />
       <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
         {auth.loading || auth.profileLoading ? <Text style={styles.message}>Carregando conta...</Text> : null}
-        {!auth.available ? <Text style={styles.message}>A autenticação está disponível quando o app estiver configurado para usar o Supabase.</Text> : null}
-        {auth.available && !auth.loading && !auth.session ? (
+        {auth.demoMode ? <Text style={styles.message}>DEMONSTRAÇÃO LOCAL: esta sessão fictícia não grava alterações de perfil.</Text> : null}
+        {!auth.available && !auth.demoMode ? <Text style={styles.message}>A autenticação está disponível quando o app estiver configurado para usar o Supabase.</Text> : null}
+        {auth.available && !auth.loading && !auth.isAuthenticated ? (
           <>
             <Text style={styles.message}>Entre ou crie uma conta para continuar.</Text>
             <Link href="/auth/login" asChild><PrimaryButton title="Entrar" /></Link>
@@ -82,18 +83,18 @@ export default function AccountScreen() {
           <>
             <Text style={styles.title}>Olá, {auth.profile.name}</Text>
             <Text style={styles.message}>Perfil: {auth.profile.profileType === "doador_ong" ? "Doador/ONG" : "Adotante"}</Text>
-            <Text style={styles.message}>{auth.session?.user.email}</Text>
+            <Text style={styles.message}>{auth.session?.user.email ?? (auth.demoMode ? "Sessão local de demonstração" : "")}</Text>
             {!isEditing ? (
               <View style={styles.profileCard}>
                 <Text style={styles.profileValue}>Telefone: {auth.profile.phone || "Não informado"}</Text>
                 <Text style={styles.profileValue}>Localização: {formatLocation(auth.profile.city, auth.profile.state)}</Text>
                 <Text style={styles.profileValue}>Biografia: {auth.profile.bio || "Não informada"}</Text>
                 {saveMessage ? <Text style={styles.success}>{saveMessage}</Text> : null}
-                <PrimaryButton title="Editar perfil" onPress={() => {
+                {!auth.demoMode ? <PrimaryButton title="Editar perfil" onPress={() => {
                   setSaveMessage(null);
                   setSaveError(null);
                   setIsEditing(true);
-                }} />
+                }} /> : null}
               </View>
             ) : (
               <View style={styles.formCard}>
@@ -129,7 +130,7 @@ export default function AccountScreen() {
                 }} disabled={isSubmitting} />
               </View>
             )}
-            <PrimaryButton title="Sair da conta" onPress={() => void onSignOut()} />
+            <PrimaryButton title={auth.demoMode ? "Sair da demonstração local" : "Sair da conta"} onPress={() => void onSignOut()} />
           </>
         ) : null}
         {auth.error ? <Text accessibilityRole="alert" style={styles.error}>{auth.error}</Text> : null}

@@ -41,13 +41,27 @@ export default function LoginScreen() {
     }
   });
 
+  async function enterDemo() {
+    setSubmitError(null);
+    try {
+      await auth.signInDemo();
+      router.replace("/animals/manage");
+    } catch (error) {
+      setSubmitError(error instanceof Error ? error.message : "Não foi possível iniciar a demonstração local.");
+    }
+  }
+
   return (
     <>
       <Stack.Screen options={{ title: "Entrar" }} />
       <View style={styles.container}>
         <BrandLockup />
         <Text style={styles.title}>Bem-vindo de volta</Text>
-        {!auth.available ? (
+        {auth.demoMode ? (
+          <Text style={styles.notice}>
+            MODO DEMONSTRAÇÃO LOCAL: dados fictícios em memória; não usa autenticação, cron ou push do Supabase.
+          </Text>
+        ) : !auth.available ? (
           <Text accessibilityRole="alert" style={styles.notice}>
             Para usar contas, defina EXPO_PUBLIC_DATA_SOURCE=supabase e configure as credenciais no .env.
           </Text>
@@ -68,7 +82,11 @@ export default function LoginScreen() {
         />
         {submitError ? <Text accessibilityRole="alert" style={styles.error}>{submitError}</Text> : null}
         {auth.error ? <Text accessibilityRole="alert" style={styles.error}>{auth.error}</Text> : null}
+        {auth.notificationError ? <Text style={styles.notice}>{auth.notificationError}</Text> : null}
         <PrimaryButton title={isSubmitting ? "Entrando..." : "Entrar"} onPress={() => void onSubmit()} disabled={!auth.available || isSubmitting} />
+        {auth.demoMode ? (
+          <PrimaryButton title="DEMONSTRAÇÃO LOCAL: entrar como doador" variant="secondary" onPress={() => void enterDemo()} />
+        ) : null}
         <Text style={styles.footer}>Ainda não tem uma conta?</Text>
         <Link href="/auth/signup" style={styles.link}>Criar conta</Link>
       </View>
